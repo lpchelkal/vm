@@ -17,8 +17,7 @@ uint64_t Heap::compress() {
         uint64_t size = block->second.size;
         if (flag) {
             if (real_addr > offset) {
-                std::memmove(memory.data() + offset, memory.data() + real_addr,
-                             size);
+                std::memmove(memory.data() + offset, memory.data() + real_addr, size);
                 block->second.real_addr = offset;
             }
             offset += size;

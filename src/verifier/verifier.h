@@ -13,6 +13,7 @@ enum class RegType {
     None,
     Int,
     Float,
+    Ptr,
     Any
 };
 
