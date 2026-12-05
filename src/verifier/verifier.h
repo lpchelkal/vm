@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include "core/program.h"
 
@@ -69,12 +71,17 @@ public:
 
 class Verifier {
 public:
-    explicit Verifier(const Program &program): program(program) {};
+explicit Verifier(const Program &program): program(program) {};
+
+// pc -> номера регистров внутри кадра (ALLOC и CALL)
+using RootMap = std::unordered_map<size_t, std::vector<uint64_t>>;
 
     std::vector<VerifyError> verify();
+    const RootMap& ptr_roots() const;
 private:
     const Program& program;
     std::vector<VerifyError> errors;
+    RootMap ptr_maps;
 
     void check_program();
     void check_instruction(size_t pc, const Instruction& ins);

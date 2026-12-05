@@ -11,33 +11,54 @@ uint64_t Heap::new_addr(uint64_t size) {
 
 uint64_t Heap::compress() {
     uint64_t offset = 0;
-    for (auto block = blocks.begin(); block != blocks.end(); block++) {
+    for(auto block = blocks.begin(); block != blocks.end();) {
         bool flag = block->second.flag;
         uint64_t real_addr = block->second.real_addr;
         uint64_t size = block->second.size;
-        if (flag) {
-            if (real_addr > offset) {
+        if(flag) {
+            if(real_addr > offset) {
                 std::memmove(memory.data() + offset, memory.data() + real_addr, size);
                 block->second.real_addr = offset;
             }
             offset += size;
+            ++block;
         }
+        else block = blocks.erase(block);
     }
     return offset;
 }
 
+void Heap::unmark_all() {
+    for(auto& block : blocks) block.second.flag = false;
+    return;
+}
+
+BlockInfo* Heap::mark(uint64_t addr) {
+    auto found = blocks.upper_bound(addr);
+    if(found == blocks.begin()) return nullptr;
+    --found;
+
+    BlockInfo& block = found->second;
+    if(addr >= block.virt_addr + block.size) return nullptr;
+    if(block.flag) return nullptr;
+
+    block.flag = true;
+    return &block;
+}
+
+bool Heap::try_alloc(uint64_t size, uint64_t& addr) {
+    if(size + offset > memory.size()) return false;
+    addr = new_addr(size);
+    return true;
+}
+
 uint64_t Heap::alloc(uint64_t size) {
-    if (size == 0)
-        throw HeapError("size must be > 0");
-    if (size + offset > memory.size())
-        offset = compress();
-    if (size + offset > memory.size())
-        throw HeapError("not enough memory");
-
-    uint64_t addr = new_addr(size);
-    blocks.emplace(addr, BlockInfo(offset, size));
+    if(size == 0) throw HeapError("size must be > 0");
+    uint64_t addr;
+    if(!try_alloc(size, addr)) offset = compress();
+    if(!try_alloc(size, addr)) throw HeapError("not enough memory");
+    blocks.emplace(addr, BlockInfo(addr, offset, size));
     offset += size;
-
     return addr;
 }
 

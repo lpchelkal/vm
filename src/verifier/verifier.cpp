@@ -1,7 +1,9 @@
 #include "verifier.h"
 #include "core/opcodes.h"
 #include "core/program.h"
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <unordered_map>
 #include <vector>
 
@@ -197,10 +199,15 @@ void Verifier::warning(size_t pc, const std::string& message) {
 
 std::vector<VerifyError> Verifier::verify() {
     errors.clear();
+    ptr_maps.clear();
     for(size_t pc = 0; pc < program.code.size(); pc++) 
         check_instruction(pc, program.code[pc]);
     check_program();
     return errors;
+}
+
+const Verifier::RootMap& Verifier::ptr_roots() const {
+    return ptr_maps;
 }
 
 void Verifier::check_unused_fields(size_t pc, const Instruction& ins, const OpInfo& info) {
@@ -331,6 +338,24 @@ void Verifier::check_types() {
             }
             if(changed) to_check.push_back(e.pc);
         }
+    }
+    for(size_t pc = 0; pc < n; pc++) {
+        if(!reached[pc]) continue;
+        const Instruction& ins = program.code[pc];
+        const bool is_alloc = ins.opcode() == ALLOC;
+        const bool is_call = ins.opcode() == CALL;
+        if(!is_alloc && !is_call) continue;
+        const size_t count = is_alloc ? MAX_REGISTER + 1 : static_cast<size_t>(ins.a());
+        std::vector<uint64_t> roots;
+        for(size_t r = 0; r < count; r++) {
+            const RegType type = in_state[pc][r];
+            if(type == RegType::Ptr || type == RegType::Any) roots.push_back(r);
+        }
+        if(!roots.empty()) ptr_maps[pc] = roots;
+    }
+    for(auto& [pc, roots] : ptr_maps) {
+        std::sort(roots.begin(), roots.end());
+        roots.erase(std::unique(roots.begin(), roots.end()), roots.end());
     }
     for(size_t pc = 0; pc < n; pc++) {
         if(!reached[pc]) continue;
