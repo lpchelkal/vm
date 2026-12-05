@@ -12,6 +12,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(vm_core
     src/core/vm.cpp
     src/heap/heap.cpp
+    src/gc/gc.cpp
 )
 target_include_directories(vm_core PUBLIC src)
 
