@@ -2,7 +2,6 @@
 
 #include <charconv>
 #include <cmath>
-#include <limits>
 
 Parser::Parser(std::vector<Token> tokens)
     : tokens(std::move(tokens)) {
@@ -60,7 +59,7 @@ ast::Module Parser::parse() {
         }
     }
     while (!check(TokenType::Eof)) {
-        if (check(TokenType::Struct)) {
+        if (check(TokenType::Type)) {
             module.structs.push_back(parseStruct());
         } else {
             module.funcs.push_back(parseFunc());
@@ -96,7 +95,6 @@ ast::Param Parser::parseParam() {
     ast::Param param;
     param.name = name.text;
     param.line = name.line;
-    match(TokenType::Colon);  // Принимаем и Go-форму n int64, и прежнюю n: int64.
     param.type = parseType();
     return param;
 }
@@ -110,8 +108,9 @@ ast::TypePtr Parser::parseType() {
 }
 
 ast::StructDecl Parser::parseStruct() {
-    const Token& keyword = expect(TokenType::Struct, "'struct'");
-    const Token& name = expect(TokenType::Ident, "struct name");
+    const Token& keyword = expect(TokenType::Type, "'type'");
+    const Token& name = expect(TokenType::Ident, "type name");
+    expect(TokenType::Struct, "'struct'");
     ast::StructDecl result;
     result.name = name.text;
     result.line = keyword.line;
@@ -243,7 +242,6 @@ ast::StmtPtr Parser::parseVarDecl() {
     auto decl = std::make_unique<ast::VarDecl>();
     decl->line = keyword.line;
     decl->name = name.text;
-    match(TokenType::Colon);  // Сохраняем var x: int32 и допускаем Go-форму var x int32.
     if (check(TokenType::Ident)) decl->type = parseType();
     if (match(TokenType::Assign)) decl->value = parseExpr();
     if (!decl->type && !decl->value) throw ParseError("variable declaration needs a type or an initializer", name.line);
@@ -312,8 +310,8 @@ ast::StmtPtr Parser::parseSimple() {
     const std::pair<TokenType, TokenType> ops[] = {
         {TokenType::AddAssign, TokenType::Add}, {TokenType::SubAssign, TokenType::Sub},
         {TokenType::MulAssign, TokenType::Mul}, {TokenType::QuoAssign, TokenType::Quo},
-        {TokenType::RemAssign, TokenType::Rem}, {TokenType::AndAssign, TokenType::BitAnd},
-        {TokenType::AndNotAssign, TokenType::AndNot}, {TokenType::OrAssign, TokenType::BitOr},
+        {TokenType::RemAssign, TokenType::Rem}, {TokenType::AndAssign, TokenType::And},
+        {TokenType::AndNotAssign, TokenType::AndNot}, {TokenType::OrAssign, TokenType::Or},
         {TokenType::XorAssign, TokenType::Xor}, {TokenType::ShlAssign, TokenType::Shl},
         {TokenType::ShrAssign, TokenType::Shr}};
     for (const auto& [compound, binary] : ops) {
@@ -379,7 +377,7 @@ ast::ExprPtr Parser::parseCmp() {
 
 ast::ExprPtr Parser::parseAdd() {
     auto expr = parseMul();
-    while (check(TokenType::Add) || check(TokenType::Sub) || check(TokenType::BitOr) ||
+    while (check(TokenType::Add) || check(TokenType::Sub) || check(TokenType::Or) ||
            check(TokenType::Xor)) {
         const TokenType op = advance().type;
         auto node = std::make_unique<ast::Binary>();
@@ -392,7 +390,7 @@ ast::ExprPtr Parser::parseAdd() {
 ast::ExprPtr Parser::parseMul() {
     auto expr = parseUnary();
     while (check(TokenType::Mul) || check(TokenType::Quo) || check(TokenType::Rem) ||
-           check(TokenType::BitAnd) || check(TokenType::AndNot) || check(TokenType::Shl) ||
+           check(TokenType::And) || check(TokenType::AndNot) || check(TokenType::Shl) ||
            check(TokenType::Shr)) {
         const TokenType op = advance().type;
         auto node = std::make_unique<ast::Binary>();
@@ -403,7 +401,7 @@ ast::ExprPtr Parser::parseMul() {
 }
 
 ast::ExprPtr Parser::parseUnary() {
-    if (check(TokenType::BitAnd) && peek().text == "&") {
+    if (check(TokenType::And)) {
         const Token& ampersand = advance();
         const Token& typeName = expect(TokenType::Ident, "composite literal type after '&'");
         auto type = std::make_unique<ast::NamedType>();

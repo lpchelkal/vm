@@ -28,6 +28,7 @@ enum class TokenType {
     Xor,
     Shl,
     Shr,
+    AndNot,
 
     AddAssign,
     SubAssign,
@@ -40,6 +41,7 @@ enum class TokenType {
     XorAssign,
     ShlAssign,
     ShrAssign,
+    AndNotAssign,
 
     LAnd,
     LOr,

@@ -187,6 +187,15 @@ Token Lexer::scanOperator(int tokLine) {
                 advance();
                 return make(TokenType::LAnd, "&&", tokLine, false);
             }
+            if (peek() == '^' && peekNext() == '=') {
+                advance();
+                advance();
+                return make(TokenType::AndNotAssign, "&^=", tokLine, false);
+            }
+            if (peek() == '^') {
+                advance();
+                return make(TokenType::AndNot, "&^", tokLine, false);
+            }
             if (peek() == '=') {
                 advance();
                 return make(TokenType::AndAssign, "&=", tokLine, false);
