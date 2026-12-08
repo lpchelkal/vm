@@ -3,8 +3,9 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
-
 #include "core/program.h"
+
+
 
 class LoadError : public std::runtime_error {
 public:
@@ -20,3 +21,6 @@ private:
 };
 
 Program load_program(const std::string& path);
+
+std::string program_to_text(const Program& program);
+void save_program(const Program& program, const std::string& path);
