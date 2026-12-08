@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "compiler/lexer.h"  // Token, TokenType
@@ -47,6 +48,21 @@ struct IntLit : Expr {
     int64_t value = 0;
 };
 
+struct FloatLit : Expr {
+    double value = 0.0;
+};
+
+struct BoolLit : Expr {
+    bool value = false;
+};
+
+// Point{1, 2} и &Point{1, 2} представлены одним узлом; type может быть nullptr.
+struct CompositeLit : Expr {
+    TypePtr type;
+    std::vector<ExprPtr> elements;
+    bool addressOf = false;
+};
+
 // x
 struct Ident : Expr {
     std::string name;
@@ -72,7 +88,32 @@ struct Call : Expr {
     std::vector<ExprPtr> args;
 };
 
+struct Selector : Expr {
+    ExprPtr object;
+    std::string field;
+};
+
 // инструкции
+
+struct Break : Stmt {};
+struct Continue : Stmt {};
+
+struct StructField {
+    std::string name;
+    TypePtr type;
+    int line = 0;
+};
+
+struct StructDecl {
+    std::string name;
+    std::vector<StructField> fields;
+    int line = 0;
+};
+
+struct ImportDecl {
+    std::string path;
+    int line = 0;
+};
 
 // var x: int32 = 10 - тип или значение может отсутствовать, но не оба
 struct VarDecl : Stmt {
@@ -142,6 +183,8 @@ struct Func {
 
 struct Module {
     std::vector<std::unique_ptr<Func>> funcs;
+    std::vector<StructDecl> structs;
+    std::vector<ImportDecl> imports;
 };
 
 }  // namespace ast
@@ -166,6 +209,8 @@ public:
 private:
     std::vector<Token> tokens;
     size_t pos = 0;
+    bool allowCompositeLiterals = true;
+    bool allowSelector = true;
 
     // работа с токенами
     const Token& peek() const;
@@ -182,6 +227,8 @@ private:
     std::unique_ptr<ast::Func> parseFunc();
     ast::Param parseParam();
     ast::TypePtr parseType();
+    ast::StructDecl parseStruct();
+    void parseImport(ast::Module& module);
 
     // выражения
     ast::ExprPtr parseExpr();
@@ -193,6 +240,7 @@ private:
     ast::ExprPtr parseUnary();
     ast::ExprPtr parsePostfix();
     ast::ExprPtr parsePrimary();
+    ast::ExprPtr parseCompositeLiteral(ast::TypePtr type, bool addressOf);
 
     // инструкции
     std::unique_ptr<ast::Block> parseBlock();
@@ -202,5 +250,7 @@ private:
     ast::StmtPtr parseIf();
     ast::StmtPtr parseFor();
     ast::StmtPtr parseReturn();
+    ast::StmtPtr parseCompoundAssign(ast::ExprPtr target, TokenType op);
+    ast::ExprPtr copyAssignable(const ast::Expr& expr);
 
 };

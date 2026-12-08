@@ -172,6 +172,29 @@ int main() {
     }
     assert(rejectedInteriorEof);
 
+    // Go: * связывается сильнее &, а & сильнее +; + и | на одном уровне,
+    // ^ сильнее |. Проверяем соответствующие поддеревья AST.
+    std::vector<Token> goPrecedenceTokens = {
+        {T::Func, "func", 1}, {T::Ident, "main", 1}, {T::LParen, "(", 1},
+        {T::RParen, ")", 1}, {T::LBrace, "{", 1}, {T::Return, "return", 2},
+        {T::Ident, "a", 2}, {T::BitOr, "|", 2}, {T::Ident, "b", 2},
+        {T::Add, "+", 2}, {T::Ident, "c", 2}, {T::Xor, "^", 2},
+        {T::Ident, "d", 2}, {T::BitAnd, "&", 2}, {T::Ident, "e", 2},
+        {T::Mul, "*", 2}, {T::Ident, "f", 2}, {T::RBrace, "}", 3}, {T::Eof, "", 4},
+    };
+    const ast::Module goPrecedenceModule = Parser(std::move(goPrecedenceTokens)).parse();
+    auto* precedenceReturn = dynamic_cast<ast::Return*>(goPrecedenceModule.funcs[0]->body->body[0].get());
+    auto* outerOr = precedenceReturn ? dynamic_cast<ast::Binary*>(precedenceReturn->value.get()) : nullptr;
+    assert(outerOr && outerOr->op == T::BitOr);
+    auto* rightAdd = dynamic_cast<ast::Binary*>(outerOr->right.get());
+    assert(rightAdd && rightAdd->op == T::Add);
+    auto* rightXor = dynamic_cast<ast::Binary*>(rightAdd->right.get());
+    assert(rightXor && rightXor->op == T::Xor);
+    auto* rightAnd = dynamic_cast<ast::Binary*>(rightXor->right.get());
+    assert(rightAnd && rightAnd->op == T::BitAnd);
+    auto* rightMul = dynamic_cast<ast::Binary*>(rightAnd->right.get());
+    assert(rightMul && rightMul->op == T::Mul);
+
     // Пустой модуль допустим.
     const ast::Module emptyModule = Parser({{T::Eof, "", 1}}).parse();
     assert(emptyModule.funcs.empty());
