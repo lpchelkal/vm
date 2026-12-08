@@ -62,6 +62,24 @@ class Generator {
 
             return;
         }
+        if (auto *e = dynamic_cast<const ast::VarDecl *>(&s)) {
+            if (vars.count(e->name)) {
+                throw std::runtime_error("line " + std::to_string(e->line) + ": variable '" + e->name + "' already declared");
+            }
+
+            uint8_t rr;
+            if (e->value) {
+                uint8_t rv = genExpr(*e->value);
+                rr = top++;
+                emit(Instruction::ABC(MV, rr, rv));
+            } else {
+                rr = top++;
+                emit(Instruction::AD(LI, rr, 0));
+            }
+
+            vars[e->name] = rr;
+            return;
+        }
         if (auto *e = dynamic_cast<const ast::Assign *>(&s)) {
             uint8_t rt = genExpr(*e->target);
             uint8_t rv = genExpr(*e->value);
@@ -96,8 +114,12 @@ class Generator {
             }
 
             size_t start = out.code.size();
-            uint8_t rc = genExpr(*e->cond);
-            size_t jz = emit(Instruction::AD(JZ, rc));
+            uint8_t rc = 0;
+            size_t jz = 0;
+            if (e->cond) {
+                rc = genExpr(*e->cond);
+                jz = emit(Instruction::AD(JZ, rc));
+            }
 
             genBlock(*e->body);
             if (e->step) {
@@ -105,7 +127,9 @@ class Generator {
             }
             emit(Instruction::AD(JMP, 0, static_cast<int32_t>(start)));
 
-            out.code[jz] = Instruction::AD(JZ, rc, static_cast<int32_t>(out.code.size()));
+            if (e->cond) {
+                out.code[jz] = Instruction::AD(JZ, rc, static_cast<int32_t>(out.code.size()));
+            }
             return;
         }
 
@@ -137,7 +161,11 @@ class Generator {
             }
             return r;
         }
-
+        if (auto *lit = dynamic_cast<const ast::BoolLit *>(&e)) {
+            uint8_t r = top++;
+            emit(Instruction::AD(LI, r, lit->value ? 1 : 0));
+            return r;
+        }
         if (auto *call = dynamic_cast<const ast::Call *>(&e)) {
             auto *name = dynamic_cast<const ast::Ident *>(call->callee.get());
             if (name) {
@@ -208,6 +236,12 @@ class Generator {
             case TokenType::Not:
                 emit(Instruction::ABC(NOT, rr, ro));
                 break;
+            case TokenType::Xor: {
+                uint8_t ones = top++;
+                emit(Instruction::AD(LI, ones, -1));
+                emit(Instruction::ABC(BXOR, rr, ro, ones));
+                break;
+            }
             default:
                 throw std::runtime_error("line " + std::to_string(un->line) + ": operator not supported yet");
             }
@@ -256,6 +290,29 @@ class Generator {
             case TokenType::Geq:
                 emit(Instruction::ABC(ILE, rr, rright, rleft));
                 break;
+
+            case TokenType::And:
+                emit(Instruction::ABC(BAND, rr, rleft, rright));
+                break;
+            case TokenType::Or:
+                emit(Instruction::ABC(BOR, rr, rleft, rright));
+                break;
+            case TokenType::Xor:
+                emit(Instruction::ABC(BXOR, rr, rleft, rright));
+                break;
+            case TokenType::Shl:
+                emit(Instruction::ABC(SHL, rr, rleft, rright));
+                break;
+            case TokenType::Shr:
+                emit(Instruction::ABC(ISHR, rr, rleft, rright));
+                break;
+            case TokenType::AndNot: {
+                uint8_t ones = top++;
+                emit(Instruction::AD(LI, ones, -1));
+                emit(Instruction::ABC(BXOR, rr, rright, ones));
+                emit(Instruction::ABC(BAND, rr, rleft, rr));
+                break;
+            }
 
             default:
                 throw std::runtime_error("line " + std::to_string(bin->line) + ": operator not supported yet");
