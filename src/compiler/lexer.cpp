@@ -145,34 +145,94 @@ Token Lexer::scanOperator(int tokLine) {
 
     switch (c) {
         case '+':
-            return two('+', TokenType::Add, TokenType::Inc, false, true);
+            if (peek() == '+') {
+                advance();
+                return make(TokenType::Inc, "++", tokLine, true);
+            }
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::AddAssign, "+=", tokLine, false);
+            }
+            return make(TokenType::Add, "+", tokLine, false);
         case '-':
-            return two('-', TokenType::Sub, TokenType::Dec, false, true);
+            if (peek() == '-') {
+                advance();
+                return make(TokenType::Dec, "--", tokLine, true);
+            }
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::SubAssign, "-=", tokLine, false);
+            }
+            return make(TokenType::Sub, "-", tokLine, false);
         case '*':
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::MulAssign, "*=", tokLine, false);
+            }
             return make(TokenType::Mul, "*", tokLine, false);
         case '/':
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::QuoAssign, "/=", tokLine, false);
+            }
             return make(TokenType::Quo, "/", tokLine, false);
         case '%':
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::RemAssign, "%=", tokLine, false);
+            }
             return make(TokenType::Rem, "%", tokLine, false);
         case '&':
             if (peek() == '&') {
                 advance();
                 return make(TokenType::LAnd, "&&", tokLine, false);
             }
-            return make(TokenType::Illegal, "&", tokLine, insertSemi);
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::AndAssign, "&=", tokLine, false);
+            }
+            return make(TokenType::And, "&", tokLine, false);
         case '|':
             if (peek() == '|') {
                 advance();
                 return make(TokenType::LOr, "||", tokLine, false);
             }
-            return make(TokenType::Illegal, "|", tokLine, insertSemi);
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::OrAssign, "|=", tokLine, false);
+            }
+            return make(TokenType::Or, "|", tokLine, false);
+        case '^':
+            if (peek() == '=') {
+                advance();
+                return make(TokenType::XorAssign, "^=", tokLine, false);
+            }
+            return make(TokenType::Xor, "^", tokLine, false);
         case '!':
             return two('=', TokenType::Not, TokenType::Neq, false, false);
         case '=':
             return two('=', TokenType::Assign, TokenType::Eql, false, false);
         case '<':
+            if (peek() == '<' && peekNext() == '=') {
+                advance();
+                advance();
+                return make(TokenType::ShlAssign, "<<=", tokLine, false);
+            }
+            if (peek() == '<') {
+                advance();
+                return make(TokenType::Shl, "<<", tokLine, false);
+            }
             return two('=', TokenType::Lss, TokenType::Leq, false, false);
         case '>':
+            if (peek() == '>' && peekNext() == '=') {
+                advance();
+                advance();
+                return make(TokenType::ShrAssign, ">>=", tokLine, false);
+            }
+            if (peek() == '>') {
+                advance();
+                return make(TokenType::Shr, ">>", tokLine, false);
+            }
             return two('=', TokenType::Gtr, TokenType::Geq, false, false);
         case ':':
             return two('=', TokenType::Colon, TokenType::Define, false, false);
