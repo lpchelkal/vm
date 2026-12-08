@@ -251,6 +251,21 @@ class Generator {
 
 
         if (auto *bin = dynamic_cast<const ast::Binary *>(&e)) {
+            if (bin->op == TokenType::LAnd || bin->op == TokenType::LOr) {
+                Opcode jump = bin->op == TokenType::LAnd ? JZ : JNZ;
+                uint8_t rr = top++;
+
+                uint8_t rleft = genExpr(*bin->left);
+                emit(Instruction::ABC(MV, rr, rleft));
+                size_t skip = emit(Instruction::AD(jump, rr));
+
+                uint8_t rright = genExpr(*bin->right);
+                emit(Instruction::ABC(MV, rr, rright));
+
+                out.code[skip] = Instruction::AD(jump, rr, static_cast<int32_t>(out.code.size()));
+                return rr;
+            }
+
             uint8_t rleft = genExpr(*bin->left);
             uint8_t rright = genExpr(*bin->right);
 
