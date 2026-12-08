@@ -16,13 +16,11 @@ add_library(vm_core
 )
 target_include_directories(vm_core PUBLIC src)
 
-
 add_library(vm_loader src/loader/loader.cpp)
 target_link_libraries(vm_loader PUBLIC vm_core)
 
-
-add_executable(vm src/main.cpp)
-target_link_libraries(vm PRIVATE vm_core vm_loader)
+add_library(vm_verifier src/verifier/verifier.cpp)
+target_link_libraries(vm_verifier PUBLIC vm_core)
 
 add_library(vm_compiler
     src/compiler/lexer.cpp
@@ -30,5 +28,5 @@ add_library(vm_compiler
 )
 target_link_libraries(vm_compiler PUBLIC vm_core)
 
-add_executable(compiler src/compiler/main.cpp)
-target_link_libraries(compiler PRIVATE vm_compiler vm_core)
+add_executable(vm src/main.cpp)
+target_link_libraries(vm PRIVATE vm_compiler vm_loader vm_verifier vm_core)
