@@ -83,7 +83,7 @@ std::unique_ptr<ast::Func> Parser::parseFunc() {
         } while (match(TokenType::Comma));
     }
     expect(TokenType::RParen, "')'");
-    if (check(TokenType::Ident)) {
+    if (check(TokenType::Ident) || check(TokenType::Mul)) {
         func->result = parseType();
     }
     func->body = parseBlock();
@@ -100,6 +100,13 @@ ast::Param Parser::parseParam() {
 }
 
 ast::TypePtr Parser::parseType() {
+    if (check(TokenType::Mul)) {
+        const Token& star = advance();
+        auto type = std::make_unique<ast::PointerType>();
+        type->line = star.line;
+        type->elem = parseType();
+        return type;
+    }
     const Token& name = expect(TokenType::Ident, "type name");
     auto type = std::make_unique<ast::NamedType>();
     type->name = name.text;
@@ -242,7 +249,7 @@ ast::StmtPtr Parser::parseVarDecl() {
     auto decl = std::make_unique<ast::VarDecl>();
     decl->line = keyword.line;
     decl->name = name.text;
-    if (check(TokenType::Ident)) decl->type = parseType();
+    if (check(TokenType::Ident) || check(TokenType::Mul)) decl->type = parseType();
     if (match(TokenType::Assign)) decl->value = parseExpr();
     if (!decl->type && !decl->value) throw ParseError("variable declaration needs a type or an initializer", name.line);
     return decl;

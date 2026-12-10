@@ -62,6 +62,10 @@ struct CompositeLit : Expr {
     bool addressOf = false;
 };
 
+struct PointerType : TypeExpr {
+    TypePtr elem;
+};
+
 // x
 struct Ident : Expr {
     std::string name;
