@@ -12,7 +12,7 @@
 #include "core/program.h"
 
 struct Type {
-    enum Kind { Void, Int, Bool, Struct };
+    enum Kind { Void, Int, Bool, Ptr };
 
     Kind kind = Void;
     std::string name;
@@ -27,6 +27,17 @@ struct Operand {
     Type type;
 };
 
+struct Field {
+    std::string name;
+    Type type;
+    uint8_t offset = 0;
+};
+
+struct StructInfo {
+    std::vector<Field> fields;
+    size_t size = 0;
+};
+
 struct Signature {
     std::vector<Type> params;
     Type result;
@@ -36,6 +47,7 @@ class Generator {
     Program out;
     std::unordered_map<std::string, size_t> funcAddr;
     std::unordered_map<std::string, Signature> funcs;
+    std::unordered_map<std::string, StructInfo> structs;
     std::unordered_map<std::string, Operand> vars;
     std::vector<std::pair<size_t, std::string>> calls;
     size_t top = 0;
@@ -50,6 +62,14 @@ class Generator {
     }
 
     Type resolve(const ast::TypeExpr &t) {
+        if (auto *ptr = dynamic_cast<const ast::PointerType *>(&t)) {
+            auto *elem = dynamic_cast<const ast::NamedType *>(ptr->elem.get());
+            if (!elem || !structs.count(elem->name)) {
+                fail(t.line, "pointers are supported only to structs");
+            }
+            return {Type::Ptr, elem->name};
+        }
+
         auto *named = dynamic_cast<const ast::NamedType *>(&t);
         if (!named) {
             fail(t.line, "type not supported yet");
@@ -60,7 +80,20 @@ class Generator {
         if (named->name == "bool") {
             return {Type::Bool};
         }
+
         fail(t.line, "unknown type '" + named->name + "'");
+    }
+
+    const Field &field(const Type &type, const std::string &name, int line) {
+        if (type.kind != Type::Ptr) {
+            fail(line, "field access on non-struct value");
+        }
+        for (const Field &f : structs.at(type.name).fields) {
+            if (f.name == name) {
+                return f;
+            }
+        }
+        fail(line, "struct '" + type.name + "' has no field '" + name + "'");
     }
 
     void bind(const std::string &name, int line, Operand var) {
@@ -119,6 +152,13 @@ class Generator {
             return;
         }
         if (auto *e = dynamic_cast<const ast::Assign *>(&s)) {
+            if (auto *sel = dynamic_cast<const ast::Selector *>(e->target.get())) {
+                Operand obj = genExpr(*sel->object);
+                const Field &f = field(obj.type, sel->field, sel->line);
+                Operand value = genExpr(*e->value);
+                emit(Instruction::ABC(STORE64, obj.reg, value.reg, f.offset));
+                return;
+            }
             Operand target = genExpr(*e->target);
             Operand value = genExpr(*e->value);
             emit(Instruction::ABC(MV, target.reg, value.reg));
@@ -162,7 +202,6 @@ class Generator {
                 rc = c.reg;
                 jz = emit(Instruction::AD(JZ, rc));
             }
-
 
             genBlock(*e->body);
             if (e->step) {
@@ -217,6 +256,16 @@ class Generator {
             }
             return it->second;
         }
+        if (auto *lit = dynamic_cast<const ast::CompositeLit *>(&e)) {
+            return genComposite(*lit);
+        }
+        if (auto *sel = dynamic_cast<const ast::Selector *>(&e)) {
+            Operand obj = genExpr(*sel->object);
+            const Field &f = field(obj.type, sel->field, sel->line);
+            uint8_t rr = top++;
+            emit(Instruction::ABC(LOAD64, rr, obj.reg, f.offset));
+            return {rr, f.type};
+        }
         if (auto *un = dynamic_cast<const ast::Unary *>(&e)) {
             return genUnary(*un);
         }
@@ -225,6 +274,39 @@ class Generator {
         }
 
         fail(e.line, "expression not supported yet");
+    }
+
+    Operand genComposite(const ast::CompositeLit &lit) {
+        auto *named = dynamic_cast<const ast::NamedType *>(lit.type.get());
+        if (!named || !structs.count(named->name)) {
+            fail(lit.line, "unknown struct type");
+        }
+        if (!lit.addressOf) {
+            fail(lit.line, "struct values not supported yet, use &" + named->name + "{...}");
+        }
+
+        const StructInfo &info = structs.at(named->name);
+        if (!lit.elements.empty() && lit.elements.size() != info.fields.size()) {
+            fail(lit.line, "wrong number of fields in " + named->name + "{...}");
+        }
+
+        uint8_t rsize = top++;
+        emit(Instruction::AD(LI, rsize, static_cast<int32_t>(info.size)));
+        uint8_t rp = top++;
+        emit(Instruction::ABC(ALLOC, rp, rsize));
+
+        for (size_t i = 0; i < info.fields.size(); i++) {
+            uint8_t rv;
+            if (lit.elements.empty()) {
+                rv = top++;
+                emit(Instruction::AD(LI, rv, 0));
+            } else {
+                rv = genExpr(*lit.elements[i]).reg;
+            }
+            emit(Instruction::ABC(STORE64, rp, rv, info.fields[i].offset));
+        }
+
+        return {rp, {Type::Ptr, named->name}};
     }
 
     Operand genCall(const ast::Call &call) {
@@ -392,7 +474,26 @@ public:
         out = {};
         funcAddr.clear();
         funcs.clear();
+        structs.clear();
         calls.clear();
+
+        for (const auto &st : module.structs) {
+            if (structs.count(st.name)) {
+                fail(st.line, "struct '" + st.name + "' already declared");
+            }
+            structs[st.name] = {};
+        }
+
+        for (const auto &st : module.structs) {
+            StructInfo &info = structs[st.name];
+            for (const auto &f : st.fields) {
+                if (info.size + 8 > 256) {
+                    fail(f.line, "too many fields in struct '" + st.name + "'");
+                }
+                info.fields.push_back({f.name, resolve(*f.type), static_cast<uint8_t>(info.size)});
+                info.size += 8;
+            }
+        }
 
         for (const auto &f : module.funcs) {
             if (funcs.count(f->name)) {
