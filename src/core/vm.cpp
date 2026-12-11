@@ -84,10 +84,10 @@ const std::vector<VM::Handler>& VM::handlers() {
             }
         };
 
-        t[ADD] = [](VM& v, I i) { v.setIntA(i, v.ib(i) + v.ic(i)); };
-        t[SUB] = [](VM& v, I i) { v.setIntA(i, v.ib(i) - v.ic(i)); };
-        t[MUL] = [](VM& v, I i) { v.setIntA(i, v.ib(i) * v.ic(i)); };
-        t[NEG] = [](VM& v, I i) { v.setIntA(i, -v.ib(i)); };
+        t[ADD] = [](VM& v, I i) { v.setUintA(i, v.ub(i) + v.uc(i)); };
+        t[SUB] = [](VM& v, I i) { v.setUintA(i, v.ub(i) - v.uc(i)); };
+        t[MUL] = [](VM& v, I i) { v.setUintA(i, v.ub(i) * v.uc(i)); };
+        t[NEG] = [](VM& v, I i) { v.setUintA(i, 0 - v.ub(i)); };
         t[IDIV] = [](VM& v, I i) {
             int64_t c = v.divisor(i);
             v.setIntA(i, v.ib(i) / c);
@@ -118,9 +118,34 @@ const std::vector<VM::Handler>& VM::handlers() {
         t[FNEG] = [](VM& v, I i) { v.setFloatA(i, -v.fb(i)); };
 
         t[I2F] = [](VM& v, I i) { v.setFloatA(i, static_cast<double>(v.ib(i))); };
-        t[F2I] = [](VM& v, I i) { v.setIntA(i, static_cast<int64_t>(v.fb(i))); };
+        t[F2I] = [](VM& v, I i) {
+            double x = v.fb(i);
+            int64_t r;
+            if (x != x) /* NaN */ {
+                r = 0;
+            } else if (x >= 0x1p63) {
+                r = INT64_MAX;
+            } else if (x < -0x1p63) {
+                r = INT64_MIN;
+            } else {
+                r = static_cast<int64_t>(x);
+            }
+            v.setIntA(i, r);
+        };
+
         t[U2F] = [](VM& v, I i) { v.setFloatA(i, static_cast<double>(v.ub(i))); };
-        t[F2U] = [](VM& v, I i) { v.setUintA(i, static_cast<uint64_t>(v.fb(i))); };
+        t[F2U] = [](VM& v, I i) {
+            double x = v.fb(i);
+            uint64_t r;
+            if (x != x /* NaN */ || x <= 0.0) {
+                r = 0;
+            } else if (x >= 0x1p64) {
+                r = UINT64_MAX;
+            } else {
+                r = static_cast<uint64_t>(x);
+            }
+            v.setUintA(i, r);
+        };
 
         t[EQ] = [](VM& v, I i) { v.setIntA(i, v.ib(i) == v.ic(i)); };
         t[NE] = [](VM& v, I i) { v.setIntA(i, v.ib(i) != v.ic(i)); };
@@ -166,7 +191,7 @@ const std::vector<VM::Handler>& VM::handlers() {
         t[BXOR] = [](VM& v, I i) { v.setIntA(i, v.ib(i) ^ v.ic(i)); };
         t[SHL] = [](VM& v, I i) {
             int64_t s = v.shift(i);
-           v.setUintA(i, s >= 64 ? 0 : v.ub(i) << s);
+            v.setUintA(i, s >= 64 ? 0 : v.ub(i) << s);
         };
         t[ISHR] = [](VM& v, I i) {
             int64_t s = v.shift(i);
