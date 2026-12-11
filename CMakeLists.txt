@@ -25,6 +25,7 @@ target_link_libraries(vm_verifier PUBLIC vm_core)
 add_library(vm_compiler
     src/compiler/lexer.cpp
     src/compiler/parser.cpp
+    src/compiler/generator.cpp
 )
 target_link_libraries(vm_compiler PUBLIC vm_core)
 
