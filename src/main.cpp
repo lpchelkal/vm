@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     try {
         program = input.ends_with(".go") ? compile(input) : load_program(input);
     } catch (const std::exception& e) {
-        std::cerr << input << ": " << e.what() << "\u005cn";
+        std::cerr << input << ": " << e.what() << "\n";
         return EXIT_COMPILE;
     }
 
@@ -75,10 +75,10 @@ int main(int argc, char** argv) {
         bool ok = true;
         for (const VerifyError& e : Verifier(program).verify()) {
             if (e.severity == Severity::Error) {
-                std::cerr << "verify error at " << e.pc << ": " << e.message << "\u005cn";
+                std::cerr << "verify error at " << e.pc << ": " << e.message << "\n";
                 ok = false;
             } else if (warnings) {
-                std::cerr << "verify warning at " << e.pc << ": " << e.message << "\u005cn";
+                std::cerr << "verify warning at " << e.pc << ": " << e.message << "\n";
             }
         }
         if (!ok) {
@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
         VM(program).run();
     } catch (const VMError& e) {
         std::cout.flush();
-        std::cerr << "runtime error at " << e.getPc() << ": " << e.what() << "\u005cn";
+        std::cerr << "runtime error at " << e.getPc() << ": " << e.what() << "\n";
         return EXIT_RUNTIME;
     }
     return EXIT_OK;
