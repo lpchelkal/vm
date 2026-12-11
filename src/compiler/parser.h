@@ -55,6 +55,8 @@ struct BoolLit : Expr {
     bool value = false;
 };
 
+struct NilLit : Expr {};
+
 // Point{1, 2} и &Point{1, 2} представлены одним узлом; type может быть nullptr.
 struct CompositeLit : Expr {
     TypePtr type;

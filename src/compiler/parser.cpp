@@ -490,13 +490,16 @@ ast::ExprPtr Parser::parsePrimary() {
             if (error != std::errc{} || end != token.text.data() + token.text.size()) throw ParseError("invalid integer literal", token.line);
             auto node = std::make_unique<ast::IntLit>(); node->line = token.line; node->value = value; return node;
         }
+        case TokenType::Nil: {
+            advance(); auto node = std::make_unique<ast::NilLit>(); node->line = token.line; return node;
+        }
         case TokenType::Ident: {
             advance(); auto node = std::make_unique<ast::Ident>(); node->line = token.line; node->name = token.text; return node;
         }
         case TokenType::LParen: {
             advance(); auto expr = parseExpr(); expect(TokenType::RParen, "')' after expression"); return expr;
         }
-        case TokenType::Char: case TokenType::String: case TokenType::Nil:
+        case TokenType::Char: case TokenType::String:
         case TokenType::LBrack: case TokenType::RBrack: case TokenType::Period:
         case TokenType::Inc: case TokenType::Dec: case TokenType::Break:
         case TokenType::Continue: case TokenType::Const:

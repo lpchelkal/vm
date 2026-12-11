@@ -35,6 +35,9 @@ const Field &Generator::field(const Type &type, const std::string &name, int lin
     if (type.kind != Type::Ptr) {
         fail(line, "field access on non-struct value");
     }
+    if (type.name.empty()) {
+        fail(line, "field access on nil");
+    }
     for (const Field &f : structs.at(type.name).fields) {
         if (f.name == name) {
             return f;
@@ -192,6 +195,11 @@ Operand Generator::genExpr(const ast::Expr &e) {
         uint8_t r = top++;
         emit(Instruction::AD(LI, r, lit->value ? 1 : 0));
         return {r, {Type::Bool}};
+    }
+    if (dynamic_cast<const ast::NilLit *>(&e)) {
+        uint8_t r = top++;
+        emit(Instruction::AD(LI, r, 0));
+        return {r, {Type::Ptr}};
     }
     if (auto *call = dynamic_cast<const ast::Call *>(&e)) {
         return genCall(*call);
