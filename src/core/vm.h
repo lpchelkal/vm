@@ -11,7 +11,7 @@
 
 constexpr size_t FRAME_SIZE = 256;
 constexpr size_t MAX_STACK_SIZE = 1 << 20;
-constexpr int64_t HEAP_SIZE = 12345;
+constexpr int64_t HEAP_SIZE = 128 * 1024;
 
 class VMError : public std::runtime_error {
     size_t pc;
