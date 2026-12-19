@@ -5,6 +5,7 @@
 #include "core/opcodes.h"
 #include "core/value.h"
 
+
 Value& VM::reg(int64_t index) {
     if (index < 0 || base + index >= stack.size()) {
         throw VMError("reg: index out of range", pc - 1, program.code[pc - 1]);
@@ -212,7 +213,7 @@ const std::vector<VM::Handler>& VM::handlers() {
         };
 
         t[CALL] = [](VM& v, I i) {
-            v.frames.push(Frame{v.pc, v.base});
+            v.frames.push_back(Frame{v.pc, v.base});
             v.base += i.a();
             v.growStack();
             v.jump(i);
@@ -224,8 +225,8 @@ const std::vector<VM::Handler>& VM::handlers() {
                 return;
             }
 
-            Frame f = v.frames.top();
-            v.frames.pop();
+            Frame f = v.frames.back();
+            v.frames.pop_back();
             v.reg(0) = v.reg(i.a());
 
             v.base = f.returnBase;
@@ -233,7 +234,17 @@ const std::vector<VM::Handler>& VM::handlers() {
         };
 
         t[ALLOC] = [](VM& v, I i) {
-            v.setIntA(i, v.heap.alloc(v.ib(i)));
+            uint64_t addr;
+            try {
+                addr = v.heap.alloc(v.ub(i));
+            } catch (const HeapError&) {
+                if (!v.gcEnabled) {
+                    throw;
+                }
+                v.gc.collect(v.pc - 1, v.base);
+                addr = v.heap.alloc(v.ub(i));
+            }
+            v.setUintA(i, addr);
         };
 
         t[FREE] = [](VM& v, I i) {

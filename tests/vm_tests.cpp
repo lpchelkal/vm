@@ -71,7 +71,7 @@ TEST(GCTest, MarksReachableObjectsOnly) {
     std::vector<Value> stack(256);
     stack[0] = Value::Int(static_cast<int64_t>(rootObj));
 
-    std::vector<FrameInfo> frames;
+    std::vector<Frame> frames;
     Verifier::RootMap roots = {{0, {0}}}; // На pc=0 корень лежит в регистре 0
 
     GarbageCollector gc(heap, stack, frames, roots);

@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
         } else if (arg[0] != '-' && input.empty()) {
             input = arg;
         } else {
-            std::cerr << "error: unexpected argument '" << arg << "'\u005cn" << USAGE;
+            std::cerr << "error: unexpected argument '" << arg << "'\n" << USAGE;
             return EXIT_USAGE;
         }
     }
@@ -71,9 +71,10 @@ int main(int argc, char** argv) {
         return EXIT_COMPILE;
     }
 
+    Verifier verifier(program);
     if (verify) {
         bool ok = true;
-        for (const VerifyError& e : Verifier(program).verify()) {
+        for (const VerifyError& e : verifier.verify()) {
             if (e.severity == Severity::Error) {
                 std::cerr << "verify error at " << e.pc << ": " << e.message << "\n";
                 ok = false;
@@ -92,7 +93,7 @@ int main(int argc, char** argv) {
     }
 
     try {
-        VM(program).run();
+        VM(program, verify ? verifier.ptr_roots() : Verifier::RootMap{}, verify).run();
     } catch (const VMError& e) {
         std::cout.flush();
         std::cerr << "runtime error at " << e.getPc() << ": " << e.what() << "\n";

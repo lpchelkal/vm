@@ -21,9 +21,9 @@ void GarbageCollector::collect(size_t pc, size_t base) {
         if(BlockInfo* block = heap.mark(addr)) to_check.push_back(block);
     };
     for(uint64_t reg : roots_at(pc)) mark_register(base, reg);
-    for(const FrameInfo& frame : frames)
-        for(uint64_t reg : roots_at(frame.call_pc))
-            mark_register(frame.base, reg);
+    for (const Frame& frame : frames)
+        for (uint64_t reg : roots_at(frame.returnPs - 1))
+            mark_register(frame.returnBase, reg);
     while(!to_check.empty()) {
         BlockInfo* block = to_check.back();
         to_check.pop_back();

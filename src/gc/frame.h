@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-struct FrameInfo {
-    size_t base;     // base вызывающего кадра
-    size_t call_pc;  // pc инструкции CALL в этом кадре
+struct Frame {
+    size_t returnPs;   // адрес возврата (инструкция после CALL)
+    size_t returnBase; // base вызывающего кадра
 };

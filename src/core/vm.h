@@ -1,12 +1,12 @@
 #pragma once
 
-#include <stack>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "core/program.h"
 #include "core/value.h"
+#include "gc/gc.h"
 #include "heap/heap.h"
 
 constexpr size_t FRAME_SIZE = 256;
@@ -24,16 +24,14 @@ public:
     Instruction getInstr() const { return instr; }
 };
 
-struct Frame {
-    size_t returnPs;
-    size_t returnBase;
-};
-
 class VM {
-    std::stack<Frame> frames;
+    std::vector<Frame> frames;
 
     std::vector<Value> stack;
     Heap heap;
+
+    bool gcEnabled;
+    GarbageCollector gc;
 
     Program program;
     size_t pc = 0;
@@ -71,7 +69,8 @@ class VM {
     static const std::vector<Handler>& handlers();
 
 public:
-    explicit VM(const Program& program) : stack(FRAME_SIZE), heap(HEAP_SIZE), program(program) {}
+    explicit VM(const Program& program, const Verifier::RootMap& roots = {}, bool gcEnabled = false)
+        : stack(FRAME_SIZE), heap(HEAP_SIZE), gcEnabled(gcEnabled), gc(heap, stack, frames, roots), program(program) {}
 
     bool step();
     void run();
