@@ -40,7 +40,7 @@ bool endsStatement(TokenType type) {
     }
 }
 
-}
+}  // namespace
 
 Token Lexer::make(TokenType type, std::string text, int tokLine, bool semi) {
     insertSemi = semi;

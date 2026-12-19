@@ -57,7 +57,6 @@ class VM {
     void setUintA(const Instruction& i, uint64_t v) { reg(i.a()) = Value::Uint(v); }
     void setFloatA(const Instruction& i, double v) { reg(i.a()) = Value::Float(v); }
 
-
     int64_t divisor(const Instruction& i);
     void jump(const Instruction& i);
     void growStack();

@@ -54,7 +54,8 @@ int main(int argc, char** argv) {
         } else if (arg[0] != '-' && input.empty()) {
             input = arg;
         } else {
-            std::cerr << "error: unexpected argument '" << arg << "'\n" << USAGE;
+            std::cerr << "error: unexpected argument '" << arg << "'\n"
+                      << USAGE;
             return EXIT_USAGE;
         }
     }

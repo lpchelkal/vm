@@ -315,12 +315,7 @@ ast::StmtPtr Parser::parseSimple() {
         return assignment;
     }
     const std::pair<TokenType, TokenType> ops[] = {
-        {TokenType::AddAssign, TokenType::Add}, {TokenType::SubAssign, TokenType::Sub},
-        {TokenType::MulAssign, TokenType::Mul}, {TokenType::QuoAssign, TokenType::Quo},
-        {TokenType::RemAssign, TokenType::Rem}, {TokenType::AndAssign, TokenType::And},
-        {TokenType::AndNotAssign, TokenType::AndNot}, {TokenType::OrAssign, TokenType::Or},
-        {TokenType::XorAssign, TokenType::Xor}, {TokenType::ShlAssign, TokenType::Shl},
-        {TokenType::ShrAssign, TokenType::Shr}};
+        {TokenType::AddAssign, TokenType::Add}, {TokenType::SubAssign, TokenType::Sub}, {TokenType::MulAssign, TokenType::Mul}, {TokenType::QuoAssign, TokenType::Quo}, {TokenType::RemAssign, TokenType::Rem}, {TokenType::AndAssign, TokenType::And}, {TokenType::AndNotAssign, TokenType::AndNot}, {TokenType::OrAssign, TokenType::Or}, {TokenType::XorAssign, TokenType::Xor}, {TokenType::ShlAssign, TokenType::Shl}, {TokenType::ShrAssign, TokenType::Shr}};
     for (const auto& [compound, binary] : ops) {
         if (match(compound)) return parseCompoundAssign(std::move(lhs), binary);
     }
@@ -354,8 +349,11 @@ ast::ExprPtr Parser::parseOr() {
     auto expr = parseAnd();
     while (match(TokenType::LOr)) {
         auto node = std::make_unique<ast::Binary>();
-        node->op = TokenType::LOr; node->line = expr->line; node->left = std::move(expr);
-        node->right = parseAnd(); expr = std::move(node);
+        node->op = TokenType::LOr;
+        node->line = expr->line;
+        node->left = std::move(expr);
+        node->right = parseAnd();
+        expr = std::move(node);
     }
     return expr;
 }
@@ -364,8 +362,11 @@ ast::ExprPtr Parser::parseAnd() {
     auto expr = parseCmp();
     while (match(TokenType::LAnd)) {
         auto node = std::make_unique<ast::Binary>();
-        node->op = TokenType::LAnd; node->line = expr->line; node->left = std::move(expr);
-        node->right = parseCmp(); expr = std::move(node);
+        node->op = TokenType::LAnd;
+        node->line = expr->line;
+        node->left = std::move(expr);
+        node->right = parseCmp();
+        expr = std::move(node);
     }
     return expr;
 }
@@ -376,8 +377,11 @@ ast::ExprPtr Parser::parseCmp() {
            check(TokenType::Gtr) || check(TokenType::Leq) || check(TokenType::Geq)) {
         const TokenType op = advance().type;
         auto node = std::make_unique<ast::Binary>();
-        node->op = op; node->line = expr->line; node->left = std::move(expr);
-        node->right = parseAdd(); expr = std::move(node);
+        node->op = op;
+        node->line = expr->line;
+        node->left = std::move(expr);
+        node->right = parseAdd();
+        expr = std::move(node);
     }
     return expr;
 }
@@ -388,8 +392,11 @@ ast::ExprPtr Parser::parseAdd() {
            check(TokenType::Xor)) {
         const TokenType op = advance().type;
         auto node = std::make_unique<ast::Binary>();
-        node->op = op; node->line = expr->line; node->left = std::move(expr);
-        node->right = parseMul(); expr = std::move(node);
+        node->op = op;
+        node->line = expr->line;
+        node->left = std::move(expr);
+        node->right = parseMul();
+        expr = std::move(node);
     }
     return expr;
 }
@@ -401,8 +408,11 @@ ast::ExprPtr Parser::parseMul() {
            check(TokenType::Shr)) {
         const TokenType op = advance().type;
         auto node = std::make_unique<ast::Binary>();
-        node->op = op; node->line = expr->line; node->left = std::move(expr);
-        node->right = parseUnary(); expr = std::move(node);
+        node->op = op;
+        node->line = expr->line;
+        node->left = std::move(expr);
+        node->right = parseUnary();
+        expr = std::move(node);
     }
     return expr;
 }
@@ -419,7 +429,9 @@ ast::ExprPtr Parser::parseUnary() {
     if (check(TokenType::Sub) || check(TokenType::Not) || check(TokenType::Xor)) {
         const Token& op = advance();
         auto node = std::make_unique<ast::Unary>();
-        node->op = op.type; node->line = op.line; node->operand = parseUnary();
+        node->op = op.type;
+        node->line = op.line;
+        node->operand = parseUnary();
         return node;
     }
     return parsePostfix();
@@ -431,22 +443,32 @@ ast::ExprPtr Parser::parsePostfix() {
         if (allowSelector && match(TokenType::Period)) {
             const Token& field = expect(TokenType::Ident, "selector field");
             auto node = std::make_unique<ast::Selector>();
-            node->line = field.line; node->field = field.text; node->object = std::move(expr);
-            expr = std::move(node); continue;
+            node->line = field.line;
+            node->field = field.text;
+            node->object = std::move(expr);
+            expr = std::move(node);
+            continue;
         }
         if (match(TokenType::LParen)) {
             auto call = std::make_unique<ast::Call>();
-            call->line = expr->line; call->callee = std::move(expr);
+            call->line = expr->line;
+            call->callee = std::move(expr);
             if (!check(TokenType::RParen)) {
-                do { call->args.push_back(parseExpr()); } while (match(TokenType::Comma));
+                do {
+                    call->args.push_back(parseExpr());
+                } while (match(TokenType::Comma));
             }
             expect(TokenType::RParen, "')' after call arguments");
-            expr = std::move(call); continue;
+            expr = std::move(call);
+            continue;
         }
         if (allowCompositeLiterals && check(TokenType::LBrace) && dynamic_cast<ast::Ident*>(expr.get())) {
             auto* ident = static_cast<ast::Ident*>(expr.get());
-            auto type = std::make_unique<ast::NamedType>(); type->name = ident->name; type->line = ident->line;
-            expr = parseCompositeLiteral(std::move(type), false); continue;
+            auto type = std::make_unique<ast::NamedType>();
+            type->name = ident->name;
+            type->line = ident->line;
+            expr = parseCompositeLiteral(std::move(type), false);
+            continue;
         }
         break;
     }
@@ -456,7 +478,9 @@ ast::ExprPtr Parser::parsePostfix() {
 ast::ExprPtr Parser::parseCompositeLiteral(ast::TypePtr type, bool addressOf) {
     const Token& open = expect(TokenType::LBrace, "'{'");
     auto node = std::make_unique<ast::CompositeLit>();
-    node->line = open.line; node->type = std::move(type); node->addressOf = addressOf;
+    node->line = open.line;
+    node->type = std::move(type);
+    node->addressOf = addressOf;
     while (!check(TokenType::RBrace) && !check(TokenType::Eof)) {
         node->elements.push_back(parseExpr());
         if (!match(TokenType::Comma)) break;
@@ -468,42 +492,71 @@ ast::ExprPtr Parser::parseCompositeLiteral(ast::TypePtr type, bool addressOf) {
 ast::ExprPtr Parser::parsePrimary() {
     const Token& token = peek();
     switch (token.type) {
-        case TokenType::Illegal: throw ParseError("illegal token: '" + token.text + "'", token.line);
+        case TokenType::Illegal:
+            throw ParseError("illegal token: '" + token.text + "'", token.line);
         case TokenType::Float: {
             advance();
             try {
                 size_t used = 0;
                 const double value = std::stod(token.text, &used);
                 if (used != token.text.size() || !std::isfinite(value)) throw std::invalid_argument("invalid float");
-                auto node = std::make_unique<ast::FloatLit>(); node->line = token.line; node->value = value;
+                auto node = std::make_unique<ast::FloatLit>();
+                node->line = token.line;
+                node->value = value;
                 return node;
-            } catch (const std::exception&) { throw ParseError("invalid float literal", token.line); }
+            } catch (const std::exception&) {
+                throw ParseError("invalid float literal", token.line);
+            }
         }
         case TokenType::True:
         case TokenType::False: {
-            advance(); auto node = std::make_unique<ast::BoolLit>();
-            node->line = token.line; node->value = token.type == TokenType::True; return node;
+            advance();
+            auto node = std::make_unique<ast::BoolLit>();
+            node->line = token.line;
+            node->value = token.type == TokenType::True;
+            return node;
         }
         case TokenType::Int: {
-            advance(); int64_t value = 0;
+            advance();
+            int64_t value = 0;
             const auto [end, error] = std::from_chars(token.text.data(), token.text.data() + token.text.size(), value);
             if (error != std::errc{} || end != token.text.data() + token.text.size()) throw ParseError("invalid integer literal", token.line);
-            auto node = std::make_unique<ast::IntLit>(); node->line = token.line; node->value = value; return node;
+            auto node = std::make_unique<ast::IntLit>();
+            node->line = token.line;
+            node->value = value;
+            return node;
         }
         case TokenType::Nil: {
-            advance(); auto node = std::make_unique<ast::NilLit>(); node->line = token.line; return node;
+            advance();
+            auto node = std::make_unique<ast::NilLit>();
+            node->line = token.line;
+            return node;
         }
         case TokenType::Ident: {
-            advance(); auto node = std::make_unique<ast::Ident>(); node->line = token.line; node->name = token.text; return node;
+            advance();
+            auto node = std::make_unique<ast::Ident>();
+            node->line = token.line;
+            node->name = token.text;
+            return node;
         }
         case TokenType::LParen: {
-            advance(); auto expr = parseExpr(); expect(TokenType::RParen, "')' after expression"); return expr;
+            advance();
+            auto expr = parseExpr();
+            expect(TokenType::RParen, "')' after expression");
+            return expr;
         }
-        case TokenType::Char: case TokenType::String:
-        case TokenType::LBrack: case TokenType::RBrack: case TokenType::Period:
-        case TokenType::Inc: case TokenType::Dec: case TokenType::Break:
-        case TokenType::Continue: case TokenType::Const:
+        case TokenType::Char:
+        case TokenType::String:
+        case TokenType::LBrack:
+        case TokenType::RBrack:
+        case TokenType::Period:
+        case TokenType::Inc:
+        case TokenType::Dec:
+        case TokenType::Break:
+        case TokenType::Continue:
+        case TokenType::Const:
             throw ParseError("not supported yet: '" + token.text + "'", token.line);
-        default: throw ParseError("expected expression", token.line);
+        default:
+            throw ParseError("expected expression", token.line);
     }
 }

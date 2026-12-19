@@ -5,7 +5,6 @@
 #include "core/opcodes.h"
 #include "core/value.h"
 
-
 Value& VM::reg(int64_t index) {
     if (index < 0 || base + index >= stack.size()) {
         throw VMError("reg: index out of range", pc - 1, program.code[pc - 1]);
@@ -251,13 +250,13 @@ const std::vector<VM::Handler>& VM::handlers() {
             v.heap.free(v.ia(i));
         };
 
-        t[LOAD8]   = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 1)); };
-        t[STORE8]  = [](VM& v, I i) { v.heap.write(v.ua(i) + i.c(), v.ub(i), 1); };
-        t[LOAD16]  = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 2)); };
+        t[LOAD8] = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 1)); };
+        t[STORE8] = [](VM& v, I i) { v.heap.write(v.ua(i) + i.c(), v.ub(i), 1); };
+        t[LOAD16] = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 2)); };
         t[STORE16] = [](VM& v, I i) { v.heap.write(v.ua(i) + i.c(), v.ub(i), 2); };
-        t[LOAD32]  = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 4)); };
+        t[LOAD32] = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 4)); };
         t[STORE32] = [](VM& v, I i) { v.heap.write(v.ua(i) + i.c(), v.ub(i), 4); };
-        t[LOAD64]  = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 8)); };
+        t[LOAD64] = [](VM& v, I i) { v.setUintA(i, v.heap.read(v.ub(i) + i.c(), 8)); };
         t[STORE64] = [](VM& v, I i) { v.heap.write(v.ua(i) + i.c(), v.ub(i), 8); };
 
         return t;

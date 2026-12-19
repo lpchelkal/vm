@@ -1,23 +1,23 @@
+#include "compiler/generator.h"
+
 #include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-#include "compiler/generator.h"
-
 #include "core/opcodes.h"
 
-Type Generator::resolve(const ast::TypeExpr &t) {
-    if (auto *ptr = dynamic_cast<const ast::PointerType *>(&t)) {
-        auto *elem = dynamic_cast<const ast::NamedType *>(ptr->elem.get());
+Type Generator::resolve(const ast::TypeExpr& t) {
+    if (auto* ptr = dynamic_cast<const ast::PointerType*>(&t)) {
+        auto* elem = dynamic_cast<const ast::NamedType*>(ptr->elem.get());
         if (!elem || !structs.count(elem->name)) {
             fail(t.line, "pointers are supported only to structs");
         }
         return {Type::Ptr, elem->name};
     }
 
-    auto *named = dynamic_cast<const ast::NamedType *>(&t);
+    auto* named = dynamic_cast<const ast::NamedType*>(&t);
     if (!named) {
         fail(t.line, "type not supported yet");
     }
@@ -31,14 +31,14 @@ Type Generator::resolve(const ast::TypeExpr &t) {
     fail(t.line, "unknown type '" + named->name + "'");
 }
 
-const Field &Generator::field(const Type &type, const std::string &name, int line) {
+const Field& Generator::field(const Type& type, const std::string& name, int line) {
     if (type.kind != Type::Ptr) {
         fail(line, "field access on non-struct value");
     }
     if (type.name.empty()) {
         fail(line, "field access on nil");
     }
-    for (const Field &f : structs.at(type.name).fields) {
+    for (const Field& f : structs.at(type.name).fields) {
         if (f.name == name) {
             return f;
         }
@@ -46,7 +46,7 @@ const Field &Generator::field(const Type &type, const std::string &name, int lin
     fail(line, "struct '" + type.name + "' has no field '" + name + "'");
 }
 
-void Generator::bind(const std::string &name, int line, Operand var) {
+void Generator::bind(const std::string& name, int line, Operand var) {
     if (var.type.kind == Type::Void) {
         fail(line, "expression has no value");
     }
@@ -56,18 +56,18 @@ void Generator::bind(const std::string &name, int line, Operand var) {
     vars[name] = var;
 }
 
-void Generator::declare(const std::string &name, int line, Operand value) {
+void Generator::declare(const std::string& name, int line, Operand value) {
     uint8_t rr = top++;
     emit(Instruction::ABC(MV, rr, value.reg));
     bind(name, line, {rr, value.type});
 }
 
-void Generator::genFunc(const ast::Func &f) {
+void Generator::genFunc(const ast::Func& f) {
     funcAddr[f.name] = out.code.size();
     vars.clear();
     top = 0;
 
-    const Signature &sig = funcs.at(f.name);
+    const Signature& sig = funcs.at(f.name);
     for (size_t i = 0; i < f.params.size(); i++) {
         vars[f.params[i].name] = {static_cast<uint8_t>(top++), sig.params[i]};
     }
@@ -76,22 +76,22 @@ void Generator::genFunc(const ast::Func &f) {
     emit(Instruction::ABC(RET, 0));
 }
 
-void Generator::genBlock(const ast::Block &b) {
-    for (const auto &s : b.body) {
+void Generator::genBlock(const ast::Block& b) {
+    for (const auto& s : b.body) {
         genStmt(*s);
     }
 }
 
-void Generator::genStmt(const ast::Stmt &s) {
-    if (auto *e = dynamic_cast<const ast::ExprStmt *>(&s)) {
+void Generator::genStmt(const ast::Stmt& s) {
+    if (auto* e = dynamic_cast<const ast::ExprStmt*>(&s)) {
         genExpr(*e->expr);
         return;
     }
-    if (auto *e = dynamic_cast<const ast::Define *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::Define*>(&s)) {
         declare(e->name, e->line, genExpr(*e->value));
         return;
     }
-    if (auto *e = dynamic_cast<const ast::VarDecl *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::VarDecl*>(&s)) {
         if (e->value) {
             declare(e->name, e->line, genExpr(*e->value));
             return;
@@ -101,10 +101,10 @@ void Generator::genStmt(const ast::Stmt &s) {
         bind(e->name, e->line, {rr, resolve(*e->type)});
         return;
     }
-    if (auto *e = dynamic_cast<const ast::Assign *>(&s)) {
-        if (auto *sel = dynamic_cast<const ast::Selector *>(e->target.get())) {
+    if (auto* e = dynamic_cast<const ast::Assign*>(&s)) {
+        if (auto* sel = dynamic_cast<const ast::Selector*>(e->target.get())) {
             Operand obj = genExpr(*sel->object);
-            const Field &f = field(obj.type, sel->field, sel->line);
+            const Field& f = field(obj.type, sel->field, sel->line);
             Operand value = genExpr(*e->value);
             emit(Instruction::ABC(STORE64, obj.reg, value.reg, f.offset));
             return;
@@ -114,7 +114,7 @@ void Generator::genStmt(const ast::Stmt &s) {
         emit(Instruction::ABC(MV, target.reg, value.reg));
         return;
     }
-    if (auto *e = dynamic_cast<const ast::If *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::If*>(&s)) {
         Operand c = genExpr(*e->cond);
         if (c.type.kind != Type::Bool) {
             fail(e->line, "condition must be bool");
@@ -136,7 +136,7 @@ void Generator::genStmt(const ast::Stmt &s) {
         out.code[jmp] = Instruction::AD(JMP, 0, static_cast<int32_t>(out.code.size()));
         return;
     }
-    if (auto *e = dynamic_cast<const ast::For *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::For*>(&s)) {
         if (e->init) {
             genStmt(*e->init);
         }
@@ -164,7 +164,7 @@ void Generator::genStmt(const ast::Stmt &s) {
         }
         return;
     }
-    if (auto *e = dynamic_cast<const ast::Return *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::Return*>(&s)) {
         uint8_t r = 0;
         if (e->value) {
             r = genExpr(*e->value).reg;
@@ -172,7 +172,7 @@ void Generator::genStmt(const ast::Stmt &s) {
         emit(Instruction::ABC(RET, r));
         return;
     }
-    if (auto *e = dynamic_cast<const ast::Block *>(&s)) {
+    if (auto* e = dynamic_cast<const ast::Block*>(&s)) {
         genBlock(*e);
         return;
     }
@@ -180,8 +180,8 @@ void Generator::genStmt(const ast::Stmt &s) {
     fail(s.line, "statement not supported yet");
 }
 
-Operand Generator::genExpr(const ast::Expr &e) {
-    if (auto *lit = dynamic_cast<const ast::IntLit *>(&e)) {
+Operand Generator::genExpr(const ast::Expr& e) {
+    if (auto* lit = dynamic_cast<const ast::IntLit*>(&e)) {
         uint8_t r = top++;
         if (lit->value >= INT16_MIN && lit->value <= INT16_MAX) {
             emit(Instruction::AD(LI, r, static_cast<int32_t>(lit->value)));
@@ -191,48 +191,48 @@ Operand Generator::genExpr(const ast::Expr &e) {
         }
         return {r, {Type::Int}};
     }
-    if (auto *lit = dynamic_cast<const ast::BoolLit *>(&e)) {
+    if (auto* lit = dynamic_cast<const ast::BoolLit*>(&e)) {
         uint8_t r = top++;
         emit(Instruction::AD(LI, r, lit->value ? 1 : 0));
         return {r, {Type::Bool}};
     }
-    if (dynamic_cast<const ast::NilLit *>(&e)) {
+    if (dynamic_cast<const ast::NilLit*>(&e)) {
         uint8_t r = top++;
         emit(Instruction::AD(LI, r, 0));
         return {r, {Type::Ptr}};
     }
-    if (auto *call = dynamic_cast<const ast::Call *>(&e)) {
+    if (auto* call = dynamic_cast<const ast::Call*>(&e)) {
         return genCall(*call);
     }
-    if (auto *ident = dynamic_cast<const ast::Ident *>(&e)) {
+    if (auto* ident = dynamic_cast<const ast::Ident*>(&e)) {
         auto it = vars.find(ident->name);
         if (it == vars.end()) {
             fail(ident->line, "unknown variable '" + ident->name + "'");
         }
         return it->second;
     }
-    if (auto *lit = dynamic_cast<const ast::CompositeLit *>(&e)) {
+    if (auto* lit = dynamic_cast<const ast::CompositeLit*>(&e)) {
         return genComposite(*lit);
     }
-    if (auto *sel = dynamic_cast<const ast::Selector *>(&e)) {
+    if (auto* sel = dynamic_cast<const ast::Selector*>(&e)) {
         Operand obj = genExpr(*sel->object);
-        const Field &f = field(obj.type, sel->field, sel->line);
+        const Field& f = field(obj.type, sel->field, sel->line);
         uint8_t rr = top++;
         emit(Instruction::ABC(LOAD64, rr, obj.reg, f.offset));
         return {rr, f.type};
     }
-    if (auto *un = dynamic_cast<const ast::Unary *>(&e)) {
+    if (auto* un = dynamic_cast<const ast::Unary*>(&e)) {
         return genUnary(*un);
     }
-    if (auto *bin = dynamic_cast<const ast::Binary *>(&e)) {
+    if (auto* bin = dynamic_cast<const ast::Binary*>(&e)) {
         return genBinary(*bin);
     }
 
     fail(e.line, "expression not supported yet");
 }
 
-Operand Generator::genComposite(const ast::CompositeLit &lit) {
-    auto *named = dynamic_cast<const ast::NamedType *>(lit.type.get());
+Operand Generator::genComposite(const ast::CompositeLit& lit) {
+    auto* named = dynamic_cast<const ast::NamedType*>(lit.type.get());
     if (!named || !structs.count(named->name)) {
         fail(lit.line, "unknown struct type");
     }
@@ -240,7 +240,7 @@ Operand Generator::genComposite(const ast::CompositeLit &lit) {
         fail(lit.line, "struct values not supported yet, use &" + named->name + "{...}");
     }
 
-    const StructInfo &info = structs.at(named->name);
+    const StructInfo& info = structs.at(named->name);
     if (!lit.elements.empty() && lit.elements.size() != info.fields.size()) {
         fail(lit.line, "wrong number of fields in " + named->name + "{...}");
     }
@@ -264,8 +264,8 @@ Operand Generator::genComposite(const ast::CompositeLit &lit) {
     return {rp, {Type::Ptr, named->name}};
 }
 
-Operand Generator::genCall(const ast::Call &call) {
-    auto *name = dynamic_cast<const ast::Ident *>(call.callee.get());
+Operand Generator::genCall(const ast::Call& call) {
+    auto* name = dynamic_cast<const ast::Ident*>(call.callee.get());
     if (!name) {
         fail(call.line, "call not supported yet");
     }
@@ -318,29 +318,29 @@ Operand Generator::genCall(const ast::Call &call) {
     return {base, sig->second.result};
 }
 
-Operand Generator::genUnary(const ast::Unary &un) {
+Operand Generator::genUnary(const ast::Unary& un) {
     uint8_t ro = genExpr(*un.operand).reg;
     uint8_t rr = top++;
 
     switch (un.op) {
-    case TokenType::Sub:
-        emit(Instruction::ABC(NEG, rr, ro));
-        return {rr, {Type::Int}};
-    case TokenType::Not:
-        emit(Instruction::ABC(NOT, rr, ro));
-        return {rr, {Type::Bool}};
-    case TokenType::Xor: {
-        uint8_t ones = top++;
-        emit(Instruction::AD(LI, ones, -1));
-        emit(Instruction::ABC(BXOR, rr, ro, ones));
-        return {rr, {Type::Int}};
-    }
-    default:
-        fail(un.line, "operator not supported yet");
+        case TokenType::Sub:
+            emit(Instruction::ABC(NEG, rr, ro));
+            return {rr, {Type::Int}};
+        case TokenType::Not:
+            emit(Instruction::ABC(NOT, rr, ro));
+            return {rr, {Type::Bool}};
+        case TokenType::Xor: {
+            uint8_t ones = top++;
+            emit(Instruction::AD(LI, ones, -1));
+            emit(Instruction::ABC(BXOR, rr, ro, ones));
+            return {rr, {Type::Int}};
+        }
+        default:
+            fail(un.line, "operator not supported yet");
     }
 }
 
-Operand Generator::genBinary(const ast::Binary &bin) {
+Operand Generator::genBinary(const ast::Binary& bin) {
     if (bin.op == TokenType::LAnd || bin.op == TokenType::LOr) {
         Opcode jump = bin.op == TokenType::LAnd ? JZ : JNZ;
         uint8_t rr = top++;
@@ -361,86 +361,86 @@ Operand Generator::genBinary(const ast::Binary &bin) {
     uint8_t rr = top++;
 
     switch (bin.op) {
-    case TokenType::Add:
-        emit(Instruction::ABC(ADD, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Sub:
-        emit(Instruction::ABC(SUB, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Mul:
-        emit(Instruction::ABC(MUL, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Quo:
-        emit(Instruction::ABC(IDIV, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Rem:
-        emit(Instruction::ABC(IMOD, rr, rleft, rright));
-        return {rr, {Type::Int}};
+        case TokenType::Add:
+            emit(Instruction::ABC(ADD, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Sub:
+            emit(Instruction::ABC(SUB, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Mul:
+            emit(Instruction::ABC(MUL, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Quo:
+            emit(Instruction::ABC(IDIV, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Rem:
+            emit(Instruction::ABC(IMOD, rr, rleft, rright));
+            return {rr, {Type::Int}};
 
-    case TokenType::Eql:
-        emit(Instruction::ABC(EQ, rr, rleft, rright));
-        return {rr, {Type::Bool}};
-    case TokenType::Neq:
-        emit(Instruction::ABC(NE, rr, rleft, rright));
-        return {rr, {Type::Bool}};
-    case TokenType::Lss:
-        emit(Instruction::ABC(ILT, rr, rleft, rright));
-        return {rr, {Type::Bool}};
-    case TokenType::Leq:
-        emit(Instruction::ABC(ILE, rr, rleft, rright));
-        return {rr, {Type::Bool}};
-    case TokenType::Gtr:
-        emit(Instruction::ABC(ILT, rr, rright, rleft));
-        return {rr, {Type::Bool}};
-    case TokenType::Geq:
-        emit(Instruction::ABC(ILE, rr, rright, rleft));
-        return {rr, {Type::Bool}};
+        case TokenType::Eql:
+            emit(Instruction::ABC(EQ, rr, rleft, rright));
+            return {rr, {Type::Bool}};
+        case TokenType::Neq:
+            emit(Instruction::ABC(NE, rr, rleft, rright));
+            return {rr, {Type::Bool}};
+        case TokenType::Lss:
+            emit(Instruction::ABC(ILT, rr, rleft, rright));
+            return {rr, {Type::Bool}};
+        case TokenType::Leq:
+            emit(Instruction::ABC(ILE, rr, rleft, rright));
+            return {rr, {Type::Bool}};
+        case TokenType::Gtr:
+            emit(Instruction::ABC(ILT, rr, rright, rleft));
+            return {rr, {Type::Bool}};
+        case TokenType::Geq:
+            emit(Instruction::ABC(ILE, rr, rright, rleft));
+            return {rr, {Type::Bool}};
 
-    case TokenType::And:
-        emit(Instruction::ABC(BAND, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Or:
-        emit(Instruction::ABC(BOR, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Xor:
-        emit(Instruction::ABC(BXOR, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Shl:
-        emit(Instruction::ABC(SHL, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::Shr:
-        emit(Instruction::ABC(ISHR, rr, rleft, rright));
-        return {rr, {Type::Int}};
-    case TokenType::AndNot: {
-        uint8_t ones = top++;
-        emit(Instruction::AD(LI, ones, -1));
-        emit(Instruction::ABC(BXOR, rr, rright, ones));
-        emit(Instruction::ABC(BAND, rr, rleft, rr));
-        return {rr, {Type::Int}};
-    }
+        case TokenType::And:
+            emit(Instruction::ABC(BAND, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Or:
+            emit(Instruction::ABC(BOR, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Xor:
+            emit(Instruction::ABC(BXOR, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Shl:
+            emit(Instruction::ABC(SHL, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::Shr:
+            emit(Instruction::ABC(ISHR, rr, rleft, rright));
+            return {rr, {Type::Int}};
+        case TokenType::AndNot: {
+            uint8_t ones = top++;
+            emit(Instruction::AD(LI, ones, -1));
+            emit(Instruction::ABC(BXOR, rr, rright, ones));
+            emit(Instruction::ABC(BAND, rr, rleft, rr));
+            return {rr, {Type::Int}};
+        }
 
-    default:
-        fail(bin.line, "operator not supported yet");
+        default:
+            fail(bin.line, "operator not supported yet");
     }
 }
 
-Program Generator::generate(const ast::Module &module) {
+Program Generator::generate(const ast::Module& module) {
     out = {};
     funcAddr.clear();
     funcs.clear();
     structs.clear();
     calls.clear();
 
-    for (const auto &st : module.structs) {
+    for (const auto& st : module.structs) {
         if (structs.count(st.name)) {
             fail(st.line, "struct '" + st.name + "' already declared");
         }
         structs[st.name] = {};
     }
 
-    for (const auto &st : module.structs) {
-        StructInfo &info = structs[st.name];
-        for (const auto &f : st.fields) {
+    for (const auto& st : module.structs) {
+        StructInfo& info = structs[st.name];
+        for (const auto& f : st.fields) {
             if (info.size + 8 > 256) {
                 fail(f.line, "too many fields in struct '" + st.name + "'");
             }
@@ -449,12 +449,12 @@ Program Generator::generate(const ast::Module &module) {
         }
     }
 
-    for (const auto &f : module.funcs) {
+    for (const auto& f : module.funcs) {
         if (funcs.count(f->name)) {
             fail(f->line, "function '" + f->name + "' already declared");
         }
         Signature sig;
-        for (const auto &p : f->params) {
+        for (const auto& p : f->params) {
             sig.params.push_back(resolve(*p.type));
         }
         if (f->result) {
@@ -466,7 +466,7 @@ Program Generator::generate(const ast::Module &module) {
     size_t callMain = emit(Instruction::AD(CALL));
     emit(Instruction::ABC(STP));
 
-    for (const auto &f : module.funcs) {
+    for (const auto& f : module.funcs) {
         genFunc(*f);
     }
 
@@ -476,7 +476,7 @@ Program Generator::generate(const ast::Module &module) {
     }
     out.code[callMain] = Instruction::AD(CALL, 0, static_cast<int32_t>(it->second));
 
-    for (const auto &[at, fname] : calls) {
+    for (const auto& [at, fname] : calls) {
         out.code[at] = Instruction::AD(CALL, out.code[at].a(), static_cast<int32_t>(funcAddr.at(fname)));
     }
 

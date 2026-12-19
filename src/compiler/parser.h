@@ -257,5 +257,4 @@ private:
     ast::StmtPtr parseReturn();
     ast::StmtPtr parseCompoundAssign(ast::ExprPtr target, TokenType op);
     ast::ExprPtr copyAssignable(const ast::Expr& expr);
-
 };

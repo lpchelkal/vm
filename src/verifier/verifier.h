@@ -5,9 +5,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include "core/program.h"
-
-
 
 const size_t MAX_REGISTER = 255;
 
@@ -50,12 +49,12 @@ public:
 };
 
 enum class ControlFlow {
-    Normal,      // pc + 1
-    Stop,        // STP
-    Jump,        // d
-    Conditional, // d и pc + 1
-    Call,        // d и pc + 1
-    Return       // RET
+    Normal,       // pc + 1
+    Stop,         // STP
+    Jump,         // d
+    Conditional,  // d и pc + 1
+    Call,         // d и pc + 1
+    Return        // RET
 };
 
 class OpInfo {
@@ -71,13 +70,14 @@ public:
 
 class Verifier {
 public:
-explicit Verifier(const Program &program): program(program) {};
+    explicit Verifier(const Program& program) : program(program) {};
 
-// pc -> номера регистров внутри кадра (ALLOC и CALL)
-using RootMap = std::unordered_map<size_t, std::vector<uint64_t>>;
+    // pc -> номера регистров внутри кадра (ALLOC и CALL)
+    using RootMap = std::unordered_map<size_t, std::vector<uint64_t>>;
 
     std::vector<VerifyError> verify();
     const RootMap& ptr_roots() const;
+
 private:
     const Program& program;
     std::vector<VerifyError> errors;

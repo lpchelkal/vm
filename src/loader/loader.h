@@ -3,9 +3,8 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+
 #include "core/program.h"
-
-
 
 class LoadError : public std::runtime_error {
 public:
