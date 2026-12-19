@@ -31,3 +31,38 @@ target_link_libraries(vm_compiler PUBLIC vm_core)
 
 add_executable(vm src/main.cpp)
 target_link_libraries(vm PRIVATE vm_compiler vm_loader vm_verifier vm_core)
+
+include(FetchContent)
+FetchContent_Declare(
+  googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG        v1.15.2
+)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+enable_testing()
+
+add_executable(vm_tests
+    tests/vm_tests.cpp
+    tests/test_loader.cpp
+    tests/test_vm_core.cpp
+    tests/test_verifier.cpp
+    tests/test_compiler.cpp
+)
+
+target_link_libraries(vm_tests PRIVATE
+    GTest::gtest_main
+    vm_compiler
+    vm_loader
+    vm_verifier
+    vm_core
+)
+
+include(GoogleTest)
+gtest_discover_tests(vm_tests)
+
+foreach(target vm vm_core vm_loader vm_verifier vm_compiler vm_tests)
+    target_compile_options(${target} PRIVATE --coverage -O0 -g)
+    target_link_options(${target} PRIVATE --coverage)
+endforeach()
